@@ -74,7 +74,7 @@ SecurityException は PendingIntent を発火する system_server 側で起き�
 
 | permission | 用途 | 付与方法 |
 | --- | --- | --- |
-| `WRITE_SECURE_SETTINGS` | `Settings.Global.ADB_ENABLED` の書き込み | `adb shell pm grant`。マニフェストに宣言していないと grant 自体が失敗する |
+| `WRITE_SECURE_SETTINGS` | `Settings.Global.ADB_ENABLED` の書き込み。表示幅の制限で `enable_freeform_support` を有効にするとき (6 章) | `adb shell pm grant`。マニフェストに宣言していないと grant 自体が失敗する |
 | `WRITE_SETTINGS` | `Settings.System.SCREEN_OFF_TIMEOUT` の書き込み | 設定アプリの「システム設定の変更」、または `adb shell appops set` |
 | `BIND_QUICK_SETTINGS_TILE` | `TileService` を SystemUI にバインドさせる | サービス側の `android:permission` に書くだけ。要求はしない |
 
@@ -231,6 +231,63 @@ Play の制限対象である `QUERY_ALL_PACKAGES` を使わずに済む。
 `requestPinAppWidget` で追加した場合、ホーム画面アプリによっては設定 Activity が
 自動で開かない。そのため未設定のウィジェットは「未設定」と表示し、
 タップすると設定画面に飛ぶようにしてある。
+
+### 表示幅を制限して開く
+
+画面の幅を基準に UI を拡大するアプリは、縦横比が 18:9 より正方形に近い画面だと UI が大きくなりすぎ、
+下のほうが画面の外に出る (Issue #19)。選んだアプリだけ幅を狭めて、縦長の比率で使えるようにする。
+
+**方法は 4 つ調べ、「幅を指定したウィンドウで開く」を採った。** Android 15 の折りたたみと Android 16 の
+エミュレータ (AOSP) で実測し、権限は AOSP (android16-release) のソースで確かめた。
+
+| 方法 | このアプリから | 比率 | 採らなかった理由 |
+| --- | --- | --- | --- |
+| OS のアプリ別アスペクト比 (`IPackageManager.setUserMinAspectRatio`) | 設定できない | 16:9 まで | `INSTALL_PACKAGES` に加えて `enforceOwnerRights` が呼び出し元を system に限る。shell 権限でも `Calling uid 2000 does not own package` で拒否された。つまり adb や Shizuku でも届かず、設定アプリの画面からしか変えられない |
+| 互換性の上書き (`am compat enable OVERRIDE_MIN_ASPECT_RATIO` + `_LARGE`) | 設定できない (`OVERRIDE_COMPAT_CHANGE_CONFIG` は signature) | 16:9 まで | adb shell からは通るが、向き固定でないアプリは既定で対象外。対象外を外す (`_PORTRAIT_ONLY` を無効) と横長 (2076×1168) に制限されて逆効果だった |
+| 画面全体のサイズ上書き (`IWindowManager.setForcedDisplaySize`) | 条件つきでできる | 自由 | 非公開 API で、既定では呼べない。`hidden_api_policy=1` を書けば通るが、端末全体の非公開 API 制限を外すことになる。全アプリに効き、再起動後も残るので、戻し損ねると端末全体が狭いままになる。前面アプリの検知も要る |
+| **幅を指定したウィンドウで開く** (フリーフォーム) | **できる** | **自由** | 採用 |
+
+OS のアプリ別アスペクト比は、設定画面からなら効く (16:9 を選ぶと時計アプリが 1133×2152 で開いた)。
+ただし上限が 16:9 で、18:9 より正方形寄りで壊れるアプリには足りない。
+
+**開き方。** `ActivityOptions.setLaunchBounds` で表示範囲を渡し、Bundle にキー
+`android.activity.windowingMode` = 5 (フリーフォーム) を足して `startActivity` する。
+
+- 表示範囲だけでは効かない。全画面のタスクとして開かれ、範囲は無視される
+- ウィンドウ種別を指定する `setLaunchWindowingMode` は非公開 API (`@hide @TestApi`) で、リフレクションでは
+  呼べない。`toBundle()` の結果に同じキーを自分で足せば、非公開 API に触れずに同じ指定になる
+- フリーフォームが使えるのは、端末が `FEATURE_FREEFORM_WINDOW_MANAGEMENT` を持つか、`Settings.Global` の
+  `enable_freeform_support` が 0 以外のとき。後者は `WRITE_SECURE_SETTINGS` で書け、WindowManager が監視して
+  いるので再起動なしで効く。ただし反映は非同期なので、有効にした直後だけ 400ms 待ってから起動する
+
+**範囲の計算は純関数** (`limitedBox`)。システムバーと切り欠きを除いた範囲の高さから幅を出し、中央に寄せる。
+タスクバーの下に潜らせないよう、下端のバーも除く。端数は切り捨てる (切り上げると比率が正方形寄りになる)。
+すでに目標より縦長なら `null` を返し、呼び出し側は設定に触らず全画面で開く。単体テストは `WidthLimitTest`。
+
+**左右の余白は自前の黒い画面** (`WidthLimitActivity`)。フリーフォームは前のアプリの上に浮くだけなので、
+ホーム画面が左右に見えてしまう。ウィジェットのタップでまずこの画面を開き、その上に対象アプリを開く。
+
+- 対象アプリが前面からいなくなったら閉じる。`onTopResumedActivityChanged` で「一度隠れ、また最前面になった」
+  ときに `finish` する。対象アプリは別タスクなので、終了を直接知る方法は無い
+- 対象アプリが上に出たら、窓を `FLAG_NOT_FOCUSABLE` にする。フォーカスを取れる窓がタップされると、システムは
+  そのタスクを最前面へ動かし、対象アプリが黒い画面の後ろに隠れる。ホーム画面だけはこの移動の対象外だが、
+  自前の画面は対象になる
+- 起動が黙って止められたときに黒い画面だけ残らないよう、5 秒たっても隠れなければ閉じる
+- 画面の回転や折りたたみの開閉で作り直されると対象アプリを開き直してしまうので、`configChanges` で受ける
+
+**書き換える端末の設定は `enable_freeform_support` だけ。** 「フリーフォームを許す」スイッチで、画面の大きさも
+他のアプリの表示も変わらない。このアプリが落ちても再起動しても、端末が狭い表示のまま残ることはない。
+「ツールと設定」に今の値と、無効に戻すボタンを置いた。狭まるのは対象アプリのタスクだけで、そのタスクを
+終了すれば次はふつうに全画面で開く。
+
+**分かっている制約。**
+
+- 効くのはショートカットから開いたときだけ。他の経路で開いたタスクに黒い余白は付かない
+- 起動中のタスクに表示範囲が効くのは Android 16 から (`ActivityStarter` の `fixLayoutExistingTask`)。
+  Android 15 では既定の大きさのフリーフォームになる。`FLAG_ACTIVITY_CLEAR_TASK` を足しても変わらなかった
+- 開いたあとの画面の変化 (回転、折りたたみの開閉) には追従しない。他アプリのタスクの大きさを
+  あとから変える公開 API が無い
+- One UI の実機では未確認。ポップアップ表示の扱い、サイズ変更不可のアプリ、ゲームは実機で確かめる
 
 ### ディープリンク (削除済み)
 
@@ -473,6 +530,7 @@ Intent は確認済みかどうかに関係なく開ける。X が無ければ�
 | `secondary_container` / `on_secondary_container` | 通常のボタン |
 
 状態の色 (`status_ok` / `status_warn` / `status_ng`) だけは意味が決まっているので固定値。
+表示幅を制限して開いたときの左右の余白 (`backdrop`) も、レターボックスなので端末のテーマに関係なく黒。
 ウィジェットはホーム画面アプリ側の背景テーマ設定 (`WidgetStyle`) で色を切り替えるので、この仕組みとは別。
 
 ### 余白
@@ -531,7 +589,7 @@ Intent は確認済みかどうかに関係なく開ける。X が無ければ�
 app/src/main/
 ├── AndroidManifest.xml          権限宣言 / <queries> / TileService 3 つ / ウィジェット 4 つ
 ├── java/net/shino3/qsmultitools/
-│   ├── Features.kt              UsbDebug / ScreenTimeout / Alarms の判定と操作。UI を持たない
+│   ├── Features.kt              UsbDebug / ScreenTimeout / Alarms / Freeform の判定と操作。UI を持たない
 │   ├── BaseTileService.kt       タイル共通処理 (状態反映、activity 起動、ロック解除、トースト)
 │   ├── UsbDebugTileService.kt
 │   ├── ScreenTimeoutTileService.kt
@@ -541,6 +599,8 @@ app/src/main/
 │   ├── AppShortcut.kt           ショートカットの設定 / アプリ一覧 / アイコン
 │   ├── AppShortcutWidgetProvider.kt
 │   ├── AppShortcutConfigActivity.kt  ショートカットの設定画面
+│   ├── WidthLimit.kt            表示幅の制限の比率と、狭めたあとの範囲の計算 (純関数)
+│   ├── WidthLimitActivity.kt    幅を狭めたウィンドウで開く。左右の余白になる黒い画面
 │   ├── Timer.kt                 タイマーの状態と操作 / 設定 / 通知
 │   ├── TimerReceiver.kt         ボタン・発火・再起動の受け口
 │   ├── RingService.kt           鳴らしている間だけ動く FGS (アラームとタイマーで共用)
@@ -562,12 +622,14 @@ app/src/main/
 │   ├── XShareActivity.kt        X のリンクの受け口 (画面なし)
 │   └── ToolsActivity.kt         ツールと設定 (旧セットアップ画面)
 └── res/                         XML レイアウト、vector drawable、文字列
+app/src/test/                    純関数の単体テスト (JUnit)。いまは WidthLimitTest だけ
 ```
 
 方針として次を守っている。
 
 - 依存ライブラリはゼロ。`android.app.Activity` と XML レイアウトだけで組む。
-  AndroidX も Compose も入れない
+  AndroidX も Compose も入れない。JUnit だけは純関数の単体テスト (`app/src/test`) のために
+  `testImplementation` で入れてある (APK には入らない)
 - 状態判定のロジックは `Features.kt` に集約し、タイルと「ツールと設定」の両方が同じものを見る
 - 権限や端末差で失敗しうる箇所は全て `runCatching` で包み、アプリが落ちないようにする
 - targetSdk 35 以降は edge-to-edge が強制される。DeviceDefault のアクションバーは本文に
