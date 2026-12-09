@@ -317,6 +317,61 @@
                 android:text="@string/btn_add_shortcut" />
         </LinearLayout>
 
+        <!-- 表示幅を制限して開く (Issue #19)。ショートカットの設定で比率を選ぶ。 -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/section_width_limit" />
+
+            <TextView
+                android:id="@+id/widthStatus"
+                style="@style/StatusLine" />
+
+            <TextView
+                style="@style/Body"
+                android:text="@string/width_limit_desc" />
+
+            <TextView
+                android:id="@+id/widthFreeformState"
+                style="@style/Body"
+                android:paddingTop="@dimen/space_s" />
+
+            <LinearLayout
+                android:id="@+id/widthGrantBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Body"
+                    android:text="@string/width_limit_grant_hint" />
+
+                <TextView
+                    android:id="@+id/widthGrantCommand"
+                    style="@style/CodeBlock" />
+
+                <Button
+                    android:id="@+id/btnCopyWidthGrantCommand"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/btn_copy" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnFreeformOff"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="@string/btn_freeform_off" />
+
+            <TextView
+                style="@style/Body"
+                android:paddingTop="@dimen/space_s"
+                android:text="@string/width_limit_limits" />
+        </LinearLayout>
+
         <!-- X の共有リンクの横取り (Issue #16) -->
         <LinearLayout style="@style/Card">
 

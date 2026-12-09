@@ -51,6 +51,11 @@ class ToolsActivity : Activity() {
 
     private lateinit var shortcutStatus: TextView
 
+    private lateinit var widthStatus: TextView
+    private lateinit var widthFreeformState: TextView
+    private lateinit var widthGrantBlock: View
+    private lateinit var freeformOffButton: Button
+
     private lateinit var xshareStatus: TextView
     private lateinit var xshareHosts: TextView
     private lateinit var xshareHint: View
@@ -85,6 +90,19 @@ class ToolsActivity : Activity() {
         widgetStatus = findViewById(R.id.widgetStatus)
         widgetCurrent = findViewById(R.id.widgetCurrent)
         shortcutStatus = findViewById(R.id.shortcutStatus)
+        widthStatus = findViewById(R.id.widthStatus)
+        widthFreeformState = findViewById(R.id.widthFreeformState)
+        widthGrantBlock = findViewById(R.id.widthGrantBlock)
+        freeformOffButton = findViewById(R.id.btnFreeformOff)
+        findViewById<TextView>(R.id.widthGrantCommand).text = Freeform.grantCommand(this)
+        findViewById<Button>(R.id.btnCopyWidthGrantCommand).setOnClickListener {
+            copy("WRITE_SECURE_SETTINGS", Freeform.grantCommand(this))
+        }
+        freeformOffButton.setOnClickListener {
+            Freeform.setEnabled(this, false)
+                .onFailure { e -> toast("戻せませんでした: ${e.message ?: e.javaClass.simpleName}") }
+            refresh()
+        }
         xshareStatus = findViewById(R.id.xshareStatus)
         xshareHosts = findViewById(R.id.xshareHosts)
         xshareHint = findViewById(R.id.xshareHint)
@@ -199,9 +217,33 @@ class ToolsActivity : Activity() {
         // ショートカットも権限を使わないので、常に利用可能。
         render(shortcutStatus, FeatureStatus.AVAILABLE)
 
+        refreshWidthLimit()
+
         refreshXShare()
 
         refreshRingPermissions()
+    }
+
+    /**
+     * 表示幅の制限が使えるか。書き換える端末の設定は「フリーフォーム ウィンドウ」だけなので、
+     * その今の値と、元に戻すボタンをここに出す。
+     */
+    private fun refreshWidthLimit() {
+        val status = Freeform.status(this)
+        render(widthStatus, status)
+        val settingOn = Freeform.settingEnabled(this)
+        widthFreeformState.text = getString(
+            when {
+                Freeform.deviceSupports(this) -> R.string.freeform_state_device
+                settingOn -> R.string.freeform_state_on
+                status == FeatureStatus.AVAILABLE -> R.string.freeform_state_off
+                else -> R.string.freeform_state_off_no_permission
+            },
+        )
+        widthGrantBlock.visibility = if (status == FeatureStatus.AVAILABLE) View.GONE else View.VISIBLE
+        // 戻せるのは、設定が有効で、書き換える権限があるときだけ。
+        freeformOffButton.visibility =
+            if (settingOn && Freeform.canWrite(this)) View.VISIBLE else View.GONE
     }
 
     /** X のドメインごとに、このアプリが開き先になっているか。揃うまで設定の案内を出す。 */

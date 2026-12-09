@@ -289,3 +289,45 @@ object NextAlarm {
         }
     }
 }
+
+/**
+ * フリーフォーム (位置と大きさを指定したウィンドウ)。表示幅の制限 ([WidthLimit]) がこれで開く。
+ *
+ * 端末がもともと対応している (FEATURE_FREEFORM_WINDOW_MANAGEMENT) か、開発者向けオプションの
+ * 「フリーフォーム ウィンドウを有効にする」(Settings.Global の enable_freeform_support) が
+ * 有効なら使える。後者は WRITE_SECURE_SETTINGS で書け、WindowManager が監視しているので
+ * 再起動なしで反映される。書くのは「フリーフォームを許す」というスイッチだけで、
+ * 画面の大きさや他のアプリの表示は変わらない。
+ */
+object Freeform {
+
+    /** Settings.Global.DEVELOPMENT_ENABLE_FREEFORM_WINDOWS_SUPPORT。@hide なので文字列で持つ。 */
+    private const val KEY = "enable_freeform_support"
+
+    fun deviceSupports(context: Context): Boolean =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+
+    fun settingEnabled(context: Context): Boolean =
+        runCatching { Settings.Global.getInt(context.contentResolver, KEY, 0) }.getOrDefault(0) != 0
+
+    /** 設定を書けるか。USB デバッグのタイルと同じ権限。 */
+    fun canWrite(context: Context): Boolean = UsbDebug.hasPermission(context)
+
+    fun plan(context: Context): FreeformPlan =
+        freeformPlan(deviceSupports(context), settingEnabled(context), canWrite(context))
+
+    fun status(context: Context): FeatureStatus =
+        if (plan(context) == FreeformPlan.NEEDS_PERMISSION) {
+            FeatureStatus.NEEDS_PERMISSION
+        } else {
+            FeatureStatus.AVAILABLE
+        }
+
+    /** 設定を書き、読み戻して反映を確かめる。 */
+    fun setEnabled(context: Context, enabled: Boolean): Result<Unit> = runCatching {
+        Settings.Global.putInt(context.contentResolver, KEY, if (enabled) 1 else 0)
+        check(settingEnabled(context) == enabled) { "設定が反映されませんでした" }
+    }
+
+    fun grantCommand(context: Context): String = UsbDebug.grantCommand(context)
+}

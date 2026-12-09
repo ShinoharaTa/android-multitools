@@ -215,4 +215,13 @@
     <string name="width_limit_18_9">18:9 まで</string>
     <string name="width_limit_20_9">20:9 まで</string>
     <string name="width_limit_21_9">21:9 まで</string>
+    <string name="section_width_limit">表示幅を制限して開く</string>
+    <string name="width_limit_desc">画面の幅に合わせて拡大され、正方形に近い画面 (折りたたみの内側の画面など) で下のほうが画面の外に出てしまうアプリを、幅を狭めたウィンドウで開きます。比率は「アプリのショートカット」の設定でアプリごとに選びます。</string>
+    <string name="freeform_state_device">フリーフォーム ウィンドウ: この端末は標準で対応 (設定の変更は不要)</string>
+    <string name="freeform_state_on">フリーフォーム ウィンドウ (開発者向けオプション): 有効</string>
+    <string name="freeform_state_off">フリーフォーム ウィンドウ (開発者向けオプション): 無効。幅を制限して最初に開くときに自動で有効にします。</string>
+    <string name="freeform_state_off_no_permission">フリーフォーム ウィンドウ (開発者向けオプション): 無効</string>
+    <string name="width_limit_grant_hint">有効にするには WRITE_SECURE_SETTINGS が必要です (USB デバッグのタイルと同じ権限)。PC と USB 接続して、下のコマンドを一度だけ実行してください。</string>
+    <string name="btn_freeform_off">フリーフォーム ウィンドウを無効に戻す</string>
+    <string name="width_limit_limits">端末の設定で書き換えるのはこのスイッチだけで、画面の大きさは変えません。ランチャーのアイコンや最近使ったアプリから開いたときは、黒い余白は付きません。Android 15 以前では、対象アプリがすでに起動していると幅が合わないことがあります。そのときは最近使ったアプリの一覧から終了して、ショートカットから開き直してください。</string>
 </resources>
