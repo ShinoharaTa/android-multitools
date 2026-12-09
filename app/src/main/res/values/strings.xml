@@ -209,4 +209,10 @@
     <string name="btn_xshare_test">動作確認 (サンプルの共有リンクを開く)</string>
     <string name="xshare_open_failed">リンクを開けませんでした</string>
 
+    <!-- 表示幅の制限 (Issue #19) -->
+    <string name="width_limit_none">制限しない (全画面)</string>
+    <string name="width_limit_16_9">16:9 まで</string>
+    <string name="width_limit_18_9">18:9 まで</string>
+    <string name="width_limit_20_9">20:9 まで</string>
+    <string name="width_limit_21_9">21:9 まで</string>
 </resources>

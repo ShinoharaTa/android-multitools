@@ -34,6 +34,8 @@ android {
     }
 }
 
-// 依存ライブラリなし。フレームワーク API だけで組む。
+// アプリ本体は依存ライブラリなし。フレームワーク API だけで組む。
+// JUnit は純関数の単体テスト (app/src/test) のためだけに入れる。APK には入らない。
 dependencies {
+    testImplementation(libs.junit)
 }
