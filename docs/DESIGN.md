@@ -75,6 +75,7 @@ SecurityException は PendingIntent を発火する system_server 側で起き�
 | permission | 用途 | 付与方法 |
 | --- | --- | --- |
 | `WRITE_SECURE_SETTINGS` | `Settings.Global.ADB_ENABLED` の書き込み。表示幅の制限で `enable_freeform_support` を有効にするとき (6 章) | `adb shell pm grant`。マニフェストに宣言していないと grant 自体が失敗する |
+| `BIND_ACCESSIBILITY_SERVICE` | 表示幅の自動適用のユーザー補助サービスをシステムに bind させる | サービス側の `android:permission` に書くだけ。有効化は `WRITE_SECURE_SETTINGS` で `ENABLED_ACCESSIBILITY_SERVICES` を書くか、本人がユーザー補助の設定から行う |
 | `WRITE_SETTINGS` | `Settings.System.SCREEN_OFF_TIMEOUT` の書き込み | 設定アプリの「システム設定の変更」、または `adb shell appops set` |
 | `BIND_QUICK_SETTINGS_TILE` | `TileService` を SystemUI にバインドさせる | サービス側の `android:permission` に書くだけ。要求はしない |
 
@@ -281,9 +282,41 @@ OS のアプリ別アスペクト比は、設定画面からなら効く (16:9 �
 「ツールと設定」に今の値と、無効に戻すボタンを置いた。狭まるのは対象アプリのタスクだけで、そのタスクを
 終了すれば次はふつうに全画面で開く。
 
+**どこから開いても効かせる (自動適用)。** ショートカットから開いたときだけでは足りないので、
+ユーザー補助サービス (`WidthLimitAccessibilityService`) で、対象アプリが全画面で開かれたことを検知して開き直す。
+
+- 受けるイベントは `TYPE_WINDOW_STATE_CHANGED` だけ。`packageNames` を対象アプリに絞り直す (対象が無いときは自分だけ。
+  空にすると全アプリのイベントが来る)。ウィンドウの位置と大きさ (`getWindowsOnAllDisplays`) を読むため
+  `canRetrieveWindowContent` を付けているが、ノードの中身は読まない
+- 開き直すかどうかは純関数 `shouldRelaunch`。画面がその比率より正方形寄りで、ウィンドウが幅いっぱい (95% 以上)
+  なら開き直す。狭いウィンドウでも黒い背景が見えていなければ開き直す (ホームから開き直すと、狭いウィンドウだけが
+  前に出て背景が付かないため)。背景が見えているかは `WidthLimitActivity.backdropPackage` (onStart / onStop で更新) で知る
+- 同じアプリは 3 秒あけないと開き直さない (`RelaunchGate`)。開き直しの途中のイベントで二重に開いたり、
+  失敗し続けて延々と繰り返したりしないため
+- 開き直しは `WidthLimitActivity` を経由する。起動中のタスクを前に出すだけなので、アプリの中の状態は残る。
+  起動中のタスクに表示範囲が効くのは Android 16 からなので、それより前の版では非対応にした
+- ユーザー補助サービスはシステムが bind しているので、バックグラウンドからでも Activity を開ける
+- 有効化は `WRITE_SECURE_SETTINGS` で `ENABLED_ACCESSIBILITY_SERVICES` に自分を足す (`AccessibilityServiceList`。
+  他のサービスの登録は残し、短い部品名にも対応)。APK を直接入れたアプリは「制限付き設定」でユーザー補助の
+  画面から有効にできないことがあり、この権限を持っていればそれを避けられる
+- 権限が足りないときは何もしない。ショートカットと違って「ツールと設定」へは送らない。対象アプリを開くたびに
+  設定画面が出ると、対象アプリが使えなくなるため
+
+**OS の比率設定を広げる方法は使えなかった。** 選択肢を 16:9 より縦長に増やせないかを調べた (One UI 9 / Android 17 の実機と、
+Android 16 のエミュレータ)。
+
+| 方法 | 結果 |
+| --- | --- |
+| 全体のレターボックス比率 (`wm set-letterbox-style --aspectRatio`) を上げ、OS で 16:9 を選んだアプリを 18:9 などにする | Android 16 の AOSP では、アプリ別の比率は「全体の比率」と「アプリ別の比率」の大きいほうになり、18:9 / 20:9 にできた。しかも WindowManagerService の `onShellCommand` が呼び出し元を確かめないため、普通のアプリから権限なしで設定できた。ただし実機 (Android 17) では「Shell commands are only callable by ADB」で拒否され、adb から設定しても One UI 9 では表示が変わらなかった |
+| Samsung の `IFoldStarManager.setFixedAspectRatioPackages` (MultiStar が持つ AIDL) | 実機の services.jar では、このメソッドの中身が `return-void` だけ (何もしない)。取得には `MANAGE_ACTIVITY_TASKS` が要り、呼び出し元が MultiStar かどうかも確かめている |
+| Good Lock の MultiStar | Fold には比率を選ぶ項目が無い。16:9 / 2:1 / 20:9 / 21:9 は Flip のカバー画面のランチャーウィジェット用 |
+
+One UI 9 の「アプリの縦横比」(アプリの標準 / 全画面 / 16:9) は、選ぶと縦向きに固定されず、横向きの画面では
+向き指定のないアプリが横長の 16:9 になる。AOSP (縦向きに固定してからレターボックス) とは振る舞いが違う。
+
 **分かっている制約。**
 
-- 効くのはショートカットから開いたときだけ。他の経路で開いたタスクに黒い余白は付かない
+- ショートカットから開いたときだけ効く (自動適用を使わない場合)。他の経路で開いたタスクに黒い余白は付かない
 - 起動中のタスクに表示範囲が効くのは Android 16 から (`ActivityStarter` の `fixLayoutExistingTask`)。
   Android 15 では既定の大きさのフリーフォームになる。`FLAG_ACTIVITY_CLEAR_TASK` を足しても変わらなかった
 - 開いたあとの画面の変化 (回転、折りたたみの開閉) には追従しない。他アプリのタスクの大きさを
@@ -594,7 +627,7 @@ Intent は確認済みかどうかに関係なく開ける。X が無ければ�
 app/src/main/
 ├── AndroidManifest.xml          権限宣言 / <queries> / TileService 3 つ / ウィジェット 4 つ
 ├── java/net/shino3/qsmultitools/
-│   ├── Features.kt              UsbDebug / ScreenTimeout / Alarms / Freeform の判定と操作。UI を持たない
+│   ├── Features.kt              UsbDebug / ScreenTimeout / Alarms / Freeform / AutoWidthLimit の判定と操作。UI を持たない
 │   ├── BaseTileService.kt       タイル共通処理 (状態反映、activity 起動、ロック解除、トースト)
 │   ├── UsbDebugTileService.kt
 │   ├── ScreenTimeoutTileService.kt
@@ -606,6 +639,8 @@ app/src/main/
 │   ├── AppShortcutConfigActivity.kt  ショートカットの設定画面
 │   ├── WidthLimit.kt            表示幅の制限の比率と、狭めたあとの範囲の計算 (純関数)
 │   ├── WidthLimitActivity.kt    幅を狭めたウィンドウで開く。左右の余白になる黒い画面
+│   ├── WidthLimitAppsActivity.kt  表示幅を制限するアプリと、自動適用の切り替え
+│   ├── WidthLimitAccessibilityService.kt  対象アプリが全画面で開かれたら幅を狭めて開き直す
 │   ├── Timer.kt                 タイマーの状態と操作 / 設定 / 通知
 │   ├── TimerReceiver.kt         ボタン・発火・再起動の受け口
 │   ├── RingService.kt           鳴らしている間だけ動く FGS (アラームとタイマーで共用)
@@ -627,7 +662,7 @@ app/src/main/
 │   ├── XShareActivity.kt        X のリンクの受け口 (画面なし)
 │   └── ToolsActivity.kt         ツールと設定 (旧セットアップ画面)
 └── res/                         XML レイアウト、vector drawable、文字列
-app/src/test/                    純関数の単体テスト (JUnit)。いまは WidthLimitTest だけ
+app/src/test/                    純関数の単体テスト (JUnit)。WidthLimitTest / AutoWidthLimitTest
 ```
 
 方針として次を守っている。
