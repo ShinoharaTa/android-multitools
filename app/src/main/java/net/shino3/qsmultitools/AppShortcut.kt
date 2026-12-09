@@ -25,6 +25,8 @@ data class AppShortcut(
     val style: WidgetStyle,
     val iconSize: WidgetIconSize,
     val labelMode: WidgetLabelMode,
+    /** 開くときの表示幅の制限。見た目ではなく開き方の設定。 */
+    val widthLimit: WidthLimit = WidthLimit.NONE,
 ) {
     companion object {
         private const val PREFS = "app_shortcuts"
@@ -56,6 +58,8 @@ data class AppShortcut(
                     .toEnumOr(DEFAULT_ICON_SIZE),
                 labelMode = prefs.getString(key(appWidgetId, "labelMode"), null)
                     .toEnumOr(DEFAULT_LABEL_MODE),
+                widthLimit = prefs.getString(key(appWidgetId, "widthLimit"), null)
+                    .toEnumOr(WidthLimit.NONE),
             )
         }
 
@@ -66,13 +70,14 @@ data class AppShortcut(
                 .putString(key(appWidgetId, "border"), shortcut.style.border.name)
                 .putString(key(appWidgetId, "iconSize"), shortcut.iconSize.name)
                 .putString(key(appWidgetId, "labelMode"), shortcut.labelMode.name)
+                .putString(key(appWidgetId, "widthLimit"), shortcut.widthLimit.name)
                 .apply()
         }
 
         fun delete(context: Context, appWidgetIds: IntArray) {
             val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             appWidgetIds.forEach { id ->
-                listOf("component", "uri", "theme", "border", "iconSize", "labelMode")
+                listOf("component", "uri", "theme", "border", "iconSize", "labelMode", "widthLimit")
                     .forEach { editor.remove(key(id, it)) }
             }
             editor.apply()
@@ -152,14 +157,17 @@ object InstalledApps {
     }
 
     /** タップしたときに飛ばす Intent。ランチャーのエントリを直接指定して起動する。 */
-    fun launchIntent(context: Context, shortcut: AppShortcut): Intent? {
+    fun launchIntent(context: Context, shortcut: AppShortcut): Intent? =
+        launchIntent(context, shortcut.component)
+
+    fun launchIntent(context: Context, component: ComponentName): Intent? {
         val pm = context.packageManager
         val direct = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
-            .setComponent(shortcut.component)
+            .setComponent(component)
         if (resolves(pm, direct)) return direct
         // アプリが更新されて Activity 名が変わった場合の保険。
-        return pm.getLaunchIntentForPackage(shortcut.component.packageName)
+        return pm.getLaunchIntentForPackage(component.packageName)
     }
 
     fun isInstalled(context: Context, shortcut: AppShortcut): Boolean =

@@ -63,6 +63,36 @@
             android:layout_height="wrap_content" />
     </LinearLayout>
 
+    <LinearLayout style="@style/Card">
+
+        <TextView
+            style="@style/CardTitle"
+            android:text="@string/shortcut_open_title" />
+
+        <TextView
+            style="@style/FieldLabel"
+            android:paddingTop="0dp"
+            android:text="@string/label_width_limit" />
+
+        <Spinner
+            android:id="@+id/shortcutWidthLimit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            style="@style/Caption"
+            android:paddingTop="@dimen/space_xs"
+            android:text="@string/width_limit_note" />
+
+        <TextView
+            android:id="@+id/shortcutWidthLimitWarn"
+            style="@style/Caption"
+            android:paddingTop="@dimen/space_xs"
+            android:text="@string/width_limit_warn"
+            android:textColor="@color/status_warn"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <TextView
         style="@style/CardTitle"
         android:paddingTop="@dimen/space_xl"

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 表示幅を制限するアプリ。アラームの開き先と同じく、見出しと設定はリストのヘッダーに置く。 -->
+<ListView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widthAppsList"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:divider="@null"
+    android:dividerHeight="0dp"
+    android:listSelector="@android:color/transparent"
+    android:paddingHorizontal="@dimen/space_l"
+    android:paddingTop="@dimen/space_l"
+    android:paddingBottom="@dimen/space_l"
+    android:scrollbarStyle="outsideOverlay" />
