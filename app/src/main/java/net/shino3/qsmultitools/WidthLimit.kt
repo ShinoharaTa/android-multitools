@@ -58,3 +58,70 @@ fun freeformPlan(deviceSupports: Boolean, settingEnabled: Boolean, canWrite: Boo
     canWrite -> FreeformPlan.ENABLE_FIRST
     else -> FreeformPlan.NEEDS_PERMISSION
 }
+
+/**
+ * どこから開いても表示幅を制限する (ユーザー補助で自動適用する) とき、前面に出たウィンドウを
+ * 開き直すかどうか。
+ *
+ * - [window] が画面の幅いっぱい (95% 以上) に広がっている。つまり全画面で開かれている。
+ *   すでに狭いウィンドウや、その中のダイアログは対象外
+ * - [screen] がその比率より正方形に近く、狭める必要がある
+ *
+ * 狭めたウィンドウで開き直したあとは幅いっぱいではなくなるので、同じウィンドウで繰り返し開き直すことはない。
+ */
+fun shouldRelaunch(window: Box, screen: Box, heightPer9: Int): Boolean {
+    if (window.width <= 0 || screen.width <= 0) return false
+    val coversWidth = window.width.toLong() * 100 >= screen.width.toLong() * 95
+    return coversWidth && limitedBox(screen, heightPer9) != null
+}
+
+/**
+ * 同じアプリを短い間に何度も開き直さないための関門。開き直しの途中で届くイベントで、
+ * 二重に開き直したり、開き直しが失敗し続けたときに延々と繰り返したりしないようにする。
+ */
+class RelaunchGate(private val cooldownMs: Long) {
+    private val last = HashMap<String, Long>()
+
+    /** [now] (単調に増える時刻, ms) の時点で [key] を開き直してよければ true を返し、時刻を記録する。 */
+    fun tryAcquire(key: String, now: Long): Boolean {
+        val previous = last[key]
+        if (previous != null && now - previous < cooldownMs) return false
+        last[key] = now
+        return true
+    }
+}
+
+/**
+ * Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES (コロン区切りの部品名) の操作。
+ * 部品名は「パッケージ/.クラス」の短い形で入っていることもあるので、比べる前に長い形へ揃える。
+ */
+object AccessibilityServiceList {
+
+    fun contains(list: String?, component: String): Boolean =
+        entries(list).any { normalize(it) == normalize(component) }
+
+    /** [component] を足した値。すでにあれば元のまま (並びも変えない)。 */
+    fun with(list: String?, component: String): String {
+        val current = entries(list)
+        return if (current.any { normalize(it) == normalize(component) }) {
+            current.joinToString(":")
+        } else {
+            (current + component).joinToString(":")
+        }
+    }
+
+    /** [component] を除いた値。他のサービスは残す。 */
+    fun without(list: String?, component: String): String =
+        entries(list).filter { normalize(it) != normalize(component) }.joinToString(":")
+
+    private fun entries(list: String?): List<String> =
+        list.orEmpty().split(':').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun normalize(flat: String): String {
+        val slash = flat.indexOf('/')
+        if (slash <= 0) return flat
+        val pkg = flat.substring(0, slash)
+        val cls = flat.substring(slash + 1)
+        return if (cls.startsWith(".")) "$pkg/$pkg$cls" else flat
+    }
+}
