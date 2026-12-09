@@ -28,6 +28,7 @@ class AppShortcutConfigActivity : Activity() {
     private lateinit var borderSpinner: Spinner
     private lateinit var iconSizeSpinner: Spinner
     private lateinit var labelModeSpinner: Spinner
+    private lateinit var widthLimitSpinner: Spinner
     private lateinit var adapter: AppListAdapter
     private lateinit var header: View
 
@@ -56,6 +57,7 @@ class AppShortcutConfigActivity : Activity() {
         borderSpinner = header.findViewById(R.id.shortcutBorder)
         iconSizeSpinner = header.findViewById(R.id.shortcutIconSize)
         labelModeSpinner = header.findViewById(R.id.shortcutLabelMode)
+        widthLimitSpinner = header.findViewById(R.id.shortcutWidthLimit)
 
         // 置き直しのときは今の設定を出しておく。
         val current = AppShortcut.load(this, appWidgetId)
@@ -72,6 +74,15 @@ class AppShortcutConfigActivity : Activity() {
             WidgetLabelMode.entries.map { getString(it.labelRes) },
             (current?.labelMode ?: AppShortcut.DEFAULT_LABEL_MODE).ordinal,
         )
+
+        fillSpinner(
+            widthLimitSpinner,
+            WidthLimit.entries.map { getString(it.labelRes) },
+            (current?.widthLimit ?: WidthLimit.NONE).ordinal,
+        )
+        // 権限が足りない端末では、選んでも開くときに「ツールと設定」へ送られる。先に知らせておく。
+        header.findViewById<View>(R.id.shortcutWidthLimitWarn).visibility =
+            if (Freeform.status(this) == FeatureStatus.AVAILABLE) View.GONE else View.VISIBLE
 
         adapter = AppListAdapter(this)
         list.adapter = adapter
@@ -113,6 +124,7 @@ class AppShortcutConfigActivity : Activity() {
             ),
             iconSize = WidgetIconSize.entries[iconSizeSpinner.selectedItemPosition],
             labelMode = WidgetLabelMode.entries[labelModeSpinner.selectedItemPosition],
+            widthLimit = WidthLimit.entries[widthLimitSpinner.selectedItemPosition],
         )
         AppShortcut.save(this, appWidgetId, shortcut)
 

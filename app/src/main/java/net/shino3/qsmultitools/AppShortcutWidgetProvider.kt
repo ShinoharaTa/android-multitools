@@ -132,7 +132,15 @@ class AppShortcutWidgetProvider : AppWidgetProvider() {
                 if (metrics.showLabel) View.VISIBLE else View.GONE,
             )
 
-            val launch = InstalledApps.launchIntent(context, shortcut)
+            // 表示幅を制限するときは、対象アプリを直接ではなく WidthLimitActivity 経由で開く。
+            // アプリが消えていれば launchIntent が null になり、下で設定画面へ送られる。
+            val launch = InstalledApps.launchIntent(context, shortcut)?.let { direct ->
+                if (shortcut.widthLimit.heightPer9 == null) {
+                    direct
+                } else {
+                    WidthLimitActivity.intent(context, shortcut.component, shortcut.widthLimit)
+                }
+            }
             val pending = launch?.let { target ->
                 target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching {

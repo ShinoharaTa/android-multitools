@@ -24,6 +24,9 @@
     <color name="status_ng">#FFB3261E</color>
     <color name="banner_warn_bg">#1AB26A00</color>
 
+    <!-- 表示幅を制限して開いたときの左右の余白。レターボックスなので端末のテーマに関係なく黒。 -->
+    <color name="backdrop">@android:color/black</color>
+
     <color name="widget_bg">#FFFDFDFD</color>
     <color name="widget_text">#FF1B1D21</color>
     <color name="widget_text_sub">#FF5F6368</color>

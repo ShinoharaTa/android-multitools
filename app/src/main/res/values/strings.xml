@@ -224,4 +224,10 @@
     <string name="width_limit_grant_hint">有効にするには WRITE_SECURE_SETTINGS が必要です (USB デバッグのタイルと同じ権限)。PC と USB 接続して、下のコマンドを一度だけ実行してください。</string>
     <string name="btn_freeform_off">フリーフォーム ウィンドウを無効に戻す</string>
     <string name="width_limit_limits">端末の設定で書き換えるのはこのスイッチだけで、画面の大きさは変えません。ランチャーのアイコンや最近使ったアプリから開いたときは、黒い余白は付きません。Android 15 以前では、対象アプリがすでに起動していると幅が合わないことがあります。そのときは最近使ったアプリの一覧から終了して、ショートカットから開き直してください。</string>
+    <string name="shortcut_open_title">開き方</string>
+    <string name="label_width_limit">表示幅</string>
+    <string name="width_limit_note">画面が選んだ比率より正方形に近いとき、幅を狭めたウィンドウで開き、左右を黒い余白にします。画面の幅に合わせて拡大され、下のほうが画面の外に出てしまうアプリ向けです。このショートカットから開いたときだけ効きます。</string>
+    <string name="width_limit_warn">この端末ではまだ使えません。「ツールと設定」の「表示幅を制限して開く」にあるコマンドを一度実行してください。</string>
+    <string name="width_limit_needs_permission">表示幅の制限には adb からの権限付与が必要です</string>
+    <string name="width_limit_open_failed">アプリを開けませんでした</string>
 </resources>

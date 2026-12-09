@@ -147,6 +147,20 @@
             </intent-filter>
         </activity>
 
+        <!--
+          表示幅を制限して開くときの黒い背景 (Issue #19)。対象アプリをフリーフォームで上に開き、
+          自分は左右の余白になる。画面の向きや折りたたみの開閉で作り直されると対象アプリを
+          開き直してしまうので、構成の変化は自分で受ける (何もしない)。
+        -->
+        <activity
+            android:name=".WidthLimitActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboard|keyboardHidden|navigation|fontScale|locale|layoutDirection"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/BackdropTheme" />
+
         <!-- アプリを開くショートカット。アプリの入れ替えにも追従させる。 -->
         <receiver
             android:name=".AppShortcutWidgetProvider"
