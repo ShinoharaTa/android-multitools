@@ -61,18 +61,19 @@ fun freeformPlan(deviceSupports: Boolean, settingEnabled: Boolean, canWrite: Boo
 
 /**
  * どこから開いても表示幅を制限する (ユーザー補助で自動適用する) とき、前面に出たウィンドウを
- * 開き直すかどうか。
+ * 開き直すかどうか。[screen] がその比率より正方形に近く、狭める必要があることが前提で、そのうえで
  *
- * - [window] が画面の幅いっぱい (95% 以上) に広がっている。つまり全画面で開かれている。
- *   すでに狭いウィンドウや、その中のダイアログは対象外
- * - [screen] がその比率より正方形に近く、狭める必要がある
+ * - [window] が画面の幅いっぱい (95% 以上) に広がっている (全画面で開かれた) なら開き直す
+ * - すでに狭いウィンドウでも、左右の黒い背景が出ていなければ ([backdropShown] が false) 開き直す。
+ *   ホームへ戻ってからアイコンで開き直すと、狭いウィンドウだけが前に出て背景が付かないため
  *
- * 狭めたウィンドウで開き直したあとは幅いっぱいではなくなるので、同じウィンドウで繰り返し開き直すことはない。
+ * 開き直したあとは幅いっぱいではなく背景も出ているので、同じウィンドウで繰り返し開き直すことはない。
  */
-fun shouldRelaunch(window: Box, screen: Box, heightPer9: Int): Boolean {
+fun shouldRelaunch(window: Box, screen: Box, heightPer9: Int, backdropShown: Boolean = false): Boolean {
     if (window.width <= 0 || screen.width <= 0) return false
+    if (limitedBox(screen, heightPer9) == null) return false
     val coversWidth = window.width.toLong() * 100 >= screen.width.toLong() * 95
-    return coversWidth && limitedBox(screen, heightPer9) != null
+    return coversWidth || !backdropShown
 }
 
 /**

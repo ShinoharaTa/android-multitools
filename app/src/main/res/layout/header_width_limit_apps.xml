@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 表示幅を制限するアプリ: リストのヘッダー。自動適用 (ユーザー補助) の状態と切り替えをカードにまとめる。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="@dimen/space_s">
+
+    <TextView
+        style="@style/ScreenTitle"
+        android:text="@string/width_apps_title" />
+
+    <LinearLayout
+        style="@style/Card"
+        android:layout_marginTop="0dp">
+
+        <TextView
+            style="@style/CardTitle"
+            android:text="@string/width_auto_title" />
+
+        <TextView
+            android:id="@+id/widthAutoStatus"
+            style="@style/StatusLine" />
+
+        <TextView
+            style="@style/Body"
+            android:text="@string/width_auto_desc" />
+
+        <TextView
+            android:id="@+id/widthAutoDetail"
+            style="@style/Body"
+            android:paddingTop="@dimen/space_s" />
+
+        <Button
+            android:id="@+id/btnWidthAutoToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/btnWidthAutoSettings"
+            style="@style/Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_width_auto_settings" />
+
+        <TextView
+            android:id="@+id/widthAutoRestrictedNote"
+            style="@style/Caption"
+            android:paddingTop="@dimen/space_xs"
+            android:text="@string/width_auto_restricted_note" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/CardTitle"
+        android:paddingTop="@dimen/space_xl"
+        android:text="@string/config_pick" />
+
+    <TextView
+        style="@style/Caption"
+        android:paddingBottom="@dimen/space_s"
+        android:text="@string/width_apps_pick_hint" />
+
+    <EditText
+        android:id="@+id/widthAppsSearch"
+        style="@style/SearchField"
+        android:hint="@string/hint_search" />
+
+    <TextView
+        android:id="@+id/widthAppsLoading"
+        style="@style/Body"
+        android:paddingTop="@dimen/space_m"
+        android:text="@string/config_loading" />
+</LinearLayout>

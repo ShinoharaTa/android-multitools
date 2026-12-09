@@ -55,6 +55,7 @@ class ToolsActivity : Activity() {
     private lateinit var widthFreeformState: TextView
     private lateinit var widthGrantBlock: View
     private lateinit var freeformOffButton: Button
+    private lateinit var widthAutoState: TextView
 
     private lateinit var xshareStatus: TextView
     private lateinit var xshareHosts: TextView
@@ -94,6 +95,10 @@ class ToolsActivity : Activity() {
         widthFreeformState = findViewById(R.id.widthFreeformState)
         widthGrantBlock = findViewById(R.id.widthGrantBlock)
         freeformOffButton = findViewById(R.id.btnFreeformOff)
+        widthAutoState = findViewById(R.id.widthAutoState)
+        findViewById<Button>(R.id.btnWidthApps).setOnClickListener {
+            start(Intent(this, WidthLimitAppsActivity::class.java))
+        }
         findViewById<TextView>(R.id.widthGrantCommand).text = Freeform.grantCommand(this)
         findViewById<Button>(R.id.btnCopyWidthGrantCommand).setOnClickListener {
             copy("WRITE_SECURE_SETTINGS", Freeform.grantCommand(this))
@@ -240,6 +245,11 @@ class ToolsActivity : Activity() {
                 else -> R.string.freeform_state_off_no_permission
             },
         )
+        widthAutoState.text = when (AutoWidthLimit.status(this)) {
+            FeatureStatus.AVAILABLE -> getString(R.string.width_auto_state_on, AutoWidthLimit.all(this).size)
+            FeatureStatus.NEEDS_PERMISSION -> getString(R.string.width_auto_state_off)
+            FeatureStatus.UNSUPPORTED -> getString(R.string.width_auto_state_unsupported)
+        }
         widthGrantBlock.visibility = if (status == FeatureStatus.AVAILABLE) View.GONE else View.VISIBLE
         // 戻せるのは、設定が有効で、書き換える権限があるときだけ。
         freeformOffButton.visibility =

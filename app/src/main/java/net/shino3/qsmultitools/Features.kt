@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.os.Build
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -330,4 +331,84 @@ object Freeform {
     }
 
     fun grantCommand(context: Context): String = UsbDebug.grantCommand(context)
+}
+
+/**
+ * どこから開いても表示幅を制限する (Issue #19)。対象のアプリと比率をアプリごとに持ち、
+ * ユーザー補助サービス ([WidthLimitAccessibilityService]) が、全画面で開かれた対象アプリを
+ * 幅を狭めたウィンドウで開き直す。
+ *
+ * 起動中のタスクに表示範囲が効くのは Android 16 からなので、それより前の版では使えない。
+ * ユーザー補助の有効化は、WRITE_SECURE_SETTINGS があれば Settings.Secure を書いてこちらでできる。
+ * 無ければ端末のユーザー補助の設定画面から本人が有効にする。
+ */
+object AutoWidthLimit {
+
+    private const val PREFS = "width_limit_apps"
+
+    /** 起動中のタスクに setLaunchBounds が効く版 (ActivityStarter の fixLayoutExistingTask)。 */
+    fun supported(): Boolean = Build.VERSION.SDK_INT >= 36
+
+    fun limitFor(context: Context, packageName: String): WidthLimit? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(packageName, null)
+            ?.let { name -> WidthLimit.entries.firstOrNull { it.name == name } }
+            ?.takeIf { it.heightPer9 != null }
+
+    /** 対象のアプリと比率。 */
+    fun all(context: Context): Map<String, WidthLimit> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.mapNotNull { (pkg, value) ->
+            WidthLimit.entries.firstOrNull { it.name == value }
+                ?.takeIf { it.heightPer9 != null }
+                ?.let { pkg to it }
+        }.toMap()
+
+    /** [limit] が [WidthLimit.NONE] なら対象から外す。 */
+    fun set(context: Context, packageName: String, limit: WidthLimit) {
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (limit.heightPer9 == null) editor.remove(packageName) else editor.putString(packageName, limit.name)
+        editor.commit()
+        // 動いているサービスに、見張るアプリが変わったことを知らせる。
+        WidthLimitAccessibilityService.refresh()
+    }
+
+    fun serviceComponent(context: Context): String =
+        ComponentName(context, WidthLimitAccessibilityService::class.java).flattenToString()
+
+    fun serviceEnabled(context: Context): Boolean = AccessibilityServiceList.contains(
+        runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        }.getOrNull(),
+        serviceComponent(context),
+    )
+
+    fun status(context: Context): FeatureStatus = when {
+        !supported() -> FeatureStatus.UNSUPPORTED
+        !serviceEnabled(context) || Freeform.status(context) != FeatureStatus.AVAILABLE ->
+            FeatureStatus.NEEDS_PERMISSION
+        else -> FeatureStatus.AVAILABLE
+    }
+
+    /**
+     * ユーザー補助サービスを有効 / 無効にする。WRITE_SECURE_SETTINGS が要る。
+     * 他のユーザー補助サービスの登録は残す。書いたあと読み戻して確かめる。
+     */
+    fun setServiceEnabled(context: Context, enabled: Boolean): Result<Unit> = runCatching {
+        val resolver = context.contentResolver
+        val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        val current = Settings.Secure.getString(resolver, key)
+        val me = serviceComponent(context)
+        val next = if (enabled) AccessibilityServiceList.with(current, me) else AccessibilityServiceList.without(current, me)
+        Settings.Secure.putString(resolver, key, next)
+        if (enabled) Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        check(serviceEnabled(context) == enabled) { "設定が反映されませんでした" }
+    }
+
+    /**
+     * 端末のユーザー補助の設定画面。このサービスの詳細を直接開く。
+     * Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS は SystemApi で定数を参照できないので、値を直接書く。
+     * 開けない端末では、呼び出し側でユーザー補助の一覧 (ACTION_ACCESSIBILITY_SETTINGS) に落とす。
+     */
+    fun settingsIntent(context: Context): Intent =
+        Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+            .putExtra(Intent.EXTRA_COMPONENT_NAME, serviceComponent(context))
 }

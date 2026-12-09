@@ -32,6 +32,12 @@ class WidthLimitActivity : Activity() {
     /** 対象アプリが前面に出た (= この画面が最前面でなくなった) ことがある。 */
     private var covered = false
 
+    /** ユーザー補助からの自動適用で開かれた。 */
+    private var auto = false
+
+    /** 開いた (開こうとしている) 対象アプリのパッケージ。 */
+    private var targetPackage: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
@@ -53,12 +59,27 @@ class WidthLimitActivity : Activity() {
         open(intent)
     }
 
+    /**
+     * 黒い背景が見えている間だけ、どのアプリの背景かを覚えておく。ユーザー補助サービスはこれを見て、
+     * 狭いウィンドウだけが前に出た (背景が付いていない) ときに背景ごと開き直す。
+     */
+    override fun onStart() {
+        super.onStart()
+        if (launched) backdropPackage = targetPackage
+    }
+
+    override fun onStop() {
+        if (backdropPackage == targetPackage) backdropPackage = null
+        super.onStop()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_COVERED, covered)
     }
 
     override fun onDestroy() {
+        if (backdropPackage == targetPackage) backdropPackage = null
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -82,16 +103,20 @@ class WidthLimitActivity : Activity() {
     }
 
     private fun open(intent: Intent?) {
-        val component = intent?.getStringExtra(EXTRA_COMPONENT)?.let(ComponentName::unflattenFromString)
+        auto = intent?.getBooleanExtra(EXTRA_AUTO, false) == true
         val heightPer9 = intent?.getStringExtra(EXTRA_LIMIT)
             ?.let { name -> WidthLimit.entries.firstOrNull { it.name == name } }
             ?.heightPer9
-        val target = component?.let { InstalledApps.launchIntent(this, it) }
+        // ショートカットからは部品名、ユーザー補助からはパッケージ名で来る。
+        val target = intent?.getStringExtra(EXTRA_COMPONENT)?.let(ComponentName::unflattenFromString)
+            ?.let { InstalledApps.launchIntent(this, it) }
+            ?: intent?.getStringExtra(EXTRA_PACKAGE)?.let { packageManager.getLaunchIntentForPackage(it) }
         if (target == null || heightPer9 == null) {
-            toast(R.string.width_limit_open_failed)
+            if (!auto) toast(R.string.width_limit_open_failed)
             close()
             return
         }
+        targetPackage = target.component?.packageName ?: target.`package`
 
         target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val box = limitedBox(usableArea(), heightPer9)
@@ -130,6 +155,7 @@ class WidthLimitActivity : Activity() {
             return
         }
         launched = true
+        backdropPackage = targetPackage
         // 起動が黙って止められた場合などに、黒い画面だけが残らないようにする。
         handler.postDelayed({ if (!covered) close() }, GIVE_UP_MS)
     }
@@ -157,10 +183,13 @@ class WidthLimitActivity : Activity() {
         }
     }
 
-    /** 権限が足りない。タイルと同じく落とさずに「ツールと設定」へ送る。 */
+    /**
+     * 権限が足りない。タイルと同じく落とさずに「ツールと設定」へ送る。
+     * ユーザー補助からの自動適用では送らない。対象アプリを開くたびに設定画面が出てしまうため。
+     */
     private fun guideToSetup() {
         toast(R.string.width_limit_needs_permission)
-        runCatching { startActivity(Intent(this, ToolsActivity::class.java)) }
+        if (!auto) runCatching { startActivity(Intent(this, ToolsActivity::class.java)) }
         close()
     }
 
@@ -175,6 +204,8 @@ class WidthLimitActivity : Activity() {
 
     companion object {
         private const val EXTRA_COMPONENT = "component"
+        private const val EXTRA_PACKAGE = "package"
+        private const val EXTRA_AUTO = "auto"
         private const val EXTRA_LIMIT = "limit"
         private const val STATE_COVERED = "covered"
 
@@ -183,11 +214,27 @@ class WidthLimitActivity : Activity() {
         private const val WINDOWING_MODE_FREEFORM = 5
 
         private const val ENABLE_SETTLE_MS = 400L
+
+        /** 黒い背景が見えている対象アプリ。見えていなければ null。ユーザー補助サービスと同じプロセスで読む。 */
+        @Volatile
+        var backdropPackage: String? = null
+            private set
         private const val GIVE_UP_MS = 5_000L
 
         fun intent(context: Context, component: ComponentName, limit: WidthLimit): Intent =
             Intent(context, WidthLimitActivity::class.java)
                 .putExtra(EXTRA_COMPONENT, component.flattenToString())
                 .putExtra(EXTRA_LIMIT, limit.name)
+
+        /**
+         * ユーザー補助からの自動適用。全画面で開かれた [packageName] を、幅を狭めたウィンドウで開き直す。
+         * すでに起動しているタスクを前に出すだけなので、アプリの中の状態はそのまま残る
+         * (起動中のタスクに表示範囲が効くのは Android 16 から)。
+         */
+        fun autoIntent(context: Context, packageName: String, limit: WidthLimit): Intent =
+            Intent(context, WidthLimitActivity::class.java)
+                .putExtra(EXTRA_PACKAGE, packageName)
+                .putExtra(EXTRA_LIMIT, limit.name)
+                .putExtra(EXTRA_AUTO, true)
     }
 }

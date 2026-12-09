@@ -161,6 +161,25 @@
             android:taskAffinity=""
             android:theme="@style/BackdropTheme" />
 
+        <!-- 表示幅を制限するアプリを選ぶ画面と、自動で当てるユーザー補助サービス (Issue #19)。 -->
+        <activity
+            android:name=".WidthLimitAppsActivity"
+            android:exported="false"
+            android:label="@string/width_apps_title" />
+
+        <service
+            android:name=".WidthLimitAccessibilityService"
+            android:exported="true"
+            android:label="@string/width_limit_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_width_limit" />
+        </service>
+
         <!-- アプリを開くショートカット。アプリの入れ替えにも追従させる。 -->
         <receiver
             android:name=".AppShortcutWidgetProvider"

@@ -18,14 +18,25 @@ class AutoWidthLimitTest {
     }
 
     @Test
-    fun すでに狭いウィンドウは開き直さない() {
+    fun すでに狭いウィンドウは背景が出ていれば開き直さない() {
         // 18:9 で開き直したあとのポップアップ表示 (実機で 799x1599)。
-        assertFalse(shouldRelaunch(Box(524, 105, 1323, 1704), inner, 18))
+        assertFalse(shouldRelaunch(Box(524, 105, 1323, 1704), inner, 18, backdropShown = true))
     }
 
     @Test
-    fun 全画面のアプリの中の小さなダイアログでは開き直さない() {
-        assertFalse(shouldRelaunch(Box(200, 900, 1648, 1500), inner, 18))
+    fun 狭いウィンドウだけが前に出て背景が無ければ開き直す() {
+        // ホームへ戻ってからアイコンで開き直したとき。
+        assertTrue(shouldRelaunch(Box(524, 105, 1323, 1704), inner, 18, backdropShown = false))
+    }
+
+    @Test
+    fun 全画面のアプリは背景が出ていても開き直す() {
+        assertTrue(shouldRelaunch(Box(0, 0, 1848, 2448), inner, 18, backdropShown = true))
+    }
+
+    @Test
+    fun 狭いウィンドウの中の小さなダイアログでは開き直さない() {
+        assertFalse(shouldRelaunch(Box(700, 900, 1148, 1300), inner, 18, backdropShown = true))
     }
 
     @Test
@@ -33,6 +44,8 @@ class AutoWidthLimitTest {
         // カバー画面ほど縦長でないスマホ (1080x2400 = 20:9) で 18:9 を指定。
         val phone = Box(0, 0, 1080, 2400)
         assertFalse(shouldRelaunch(phone, phone, 18))
+        // 背景が出ていなくても、狭める必要がなければ開き直さない (カバー画面などで背景だけ出すのを防ぐ)。
+        assertFalse(shouldRelaunch(Box(100, 0, 900, 2400), phone, 18, backdropShown = false))
         // 21:9 なら狭める必要がある。
         assertTrue(shouldRelaunch(phone, phone, 21))
     }

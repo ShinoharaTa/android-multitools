@@ -337,6 +337,17 @@
                 style="@style/Body"
                 android:paddingTop="@dimen/space_s" />
 
+            <TextView
+                android:id="@+id/widthAutoState"
+                style="@style/Body" />
+
+            <Button
+                android:id="@+id/btnWidthApps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="@string/btn_width_apps" />
+
             <LinearLayout
                 android:id="@+id/widthGrantBlock"
                 android:layout_width="match_parent"
